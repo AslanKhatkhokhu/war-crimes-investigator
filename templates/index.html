@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>War Crimes OSINT — Cases</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<header>
+  <h1>War Crimes OSINT <span class="badge">Berkeley Protocol</span></h1>
+  <p class="sub">Independent investigation workspace</p>
+</header>
+
+<section class="new-case">
+  <h2>New case</h2>
+  <form id="new-case-form">
+    <label>Case ref.<input name="case_ref" required></label>
+    <label>Title<input name="title" required></label>
+    <button type="submit">Create</button>
+  </form>
+</section>
+
+<section>
+  <h2>Open cases</h2>
+  {% if cases %}
+  <table class="cases">
+    <thead><tr><th>Ref.</th><th>Title</th><th>Status</th><th>Created</th></tr></thead>
+    <tbody>
+    {% for c in cases %}
+      <tr onclick="location='/cases/{{ c.id }}'">
+        <td>{{ c.case_ref }}</td>
+        <td>{{ c.title }}</td>
+        <td>{{ c.status }}</td>
+        <td>{{ c.created_at | int }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="muted">No cases yet.</p>
+  {% endif %}
+</section>
+
+<script>
+document.getElementById("new-case-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = Object.fromEntries(fd.entries());
+  const r = await fetch("/api/cases", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  });
+  if (r.ok) { const { id } = await r.json(); location = "/cases/" + id; }
+  else { alert("Error: " + (await r.text())); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+flask>=3.0
+requests>=2.31
+lxml>=5.0
+beautifulsoup4>=4.12
+
+# Phase 3 - face
+# insightface>=0.7
+# onnxruntime
+# opencv-python-headless
+
+# Phase 4 - geo
+# pyexiftool
+# pyephem
+
+# Phase 5 - social
+# telethon
+# snscrape
+# git+https://github.com/bellingcat/vk-url-scraper.git
+
+# Phase 6 - export
+reportlab>=4.0
+python-gnupg>=0.5
+warcio>=1.7

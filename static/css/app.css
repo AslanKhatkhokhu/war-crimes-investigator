@@ -1,0 +1,74 @@
+:root {
+  --bg: #0a0a0f;
+  --panel: #15151d;
+  --ink: #e7e7ea;
+  --muted: #7a7a88;
+  --accent: #e84057;
+  --border: #24242e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+header {
+  padding: 24px 32px;
+  border-bottom: 1px solid var(--border);
+}
+header h1 { margin: 0 0 4px; font-size: 22px; }
+header .sub { margin: 0; color: var(--muted); }
+.badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  border-radius: 4px;
+  margin-left: 8px;
+}
+section { padding: 20px 32px; border-bottom: 1px solid var(--border); }
+h2 { font-size: 15px; margin: 0 0 12px; color: var(--accent); }
+form label { display: block; margin-bottom: 8px; }
+form input, form select {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  margin-left: 8px;
+  font: inherit;
+}
+button {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  padding: 6px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+button:hover { filter: brightness(1.1); }
+table.cases { width: 100%; border-collapse: collapse; }
+table.cases th, table.cases td {
+  text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border);
+}
+table.cases tbody tr { cursor: pointer; }
+table.cases tbody tr:hover { background: var(--panel); }
+.muted { color: var(--muted); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; }
+.grid > section { border-right: 1px solid var(--border); }
+ul.evidence { list-style: none; padding: 0; margin: 0; }
+ul.evidence li {
+  padding: 6px 0; border-bottom: 1px dotted var(--border);
+  display: flex; gap: 10px; align-items: center;
+}
+.hash { color: var(--accent); }
+.kind { padding: 1px 6px; background: var(--panel); border-radius: 3px; font-size: 11px; }
+.custody ol { padding-left: 20px; }
+.custody li { margin-bottom: 4px; }
+.actions { margin-top: 8px; display: flex; gap: 8px; }
+pre { background: var(--panel); padding: 10px; white-space: pre-wrap; max-height: 300px; overflow: auto; }
+button.tiny { padding: 2px 6px; font-size: 11px; background: var(--panel); color: var(--ink); border: 1px solid var(--border); cursor: pointer; }
+button.tiny:hover { border-color: var(--accent); color: var(--accent); }
+button.tiny.ok { border-color: #4caf50; color: #4caf50; }
+code.evid { color: #4aa3ff; cursor: help; user-select: all; }
+a { color: var(--accent); }

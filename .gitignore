@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Databases
+*.db
+*.db-shm
+*.db-wal
+
+# Uploaded evidence / user data
+storage/
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

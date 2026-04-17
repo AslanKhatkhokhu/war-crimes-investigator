@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>{{ case.case_ref }} — {{ case.title }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<header>
+  <p><a href="/">&larr; all cases</a></p>
+  <h1>{{ case.case_ref }} <small>{{ case.title }}</small></h1>
+  <p class="sub">Created by {{ case.created_by }} · status {{ case.status }} ·
+     <a href="/cases/{{ case.id }}/graph">connections graph →</a></p>
+  <div class="actions">
+    <button onclick="verifyCase()">Verify integrity</button>
+    <button onclick="exportCase()">Export sealed ZIP</button>
+  </div>
+  <pre id="verify-out" class="muted"></pre>
+</header>
+
+<div class="grid">
+  <section>
+    <h2>Ingest evidence</h2>
+    <form id="ingest-file" enctype="multipart/form-data">
+      <label>File<input type="file" name="file" required></label>
+      <label>Kind
+        <select name="kind">
+          <option value="image">image</option>
+          <option value="video">video</option>
+          <option value="document">document</option>
+          <option value="audio">audio</option>
+        </select>
+      </label>
+      <button type="submit">Ingest file</button>
+    </form>
+    <form id="ingest-url">
+      <label>URL<input name="url" type="url" required placeholder="https://t.me/... / https://vk.com/..."></label>
+      <button type="submit">Snapshot URL</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Evidence items ({{ evidence|length }})</h2>
+    {% if evidence %}
+      <ul class="evidence">
+      {% for e in evidence %}
+        <li>
+          <code class="evid" title="{{ e.id }}">{{ e.id[:8] }}</code>
+          <button class="tiny copy" data-copy="{{ e.id }}" title="copy evidence ID">📋</button>
+          <code class="hash" title="{{ e.sha256 }}">{{ e.sha256[:10] }}…</code>
+          <span class="kind">{{ e.kind }}</span>
+          <span class="src">{{ e.original_source }}</span>
+          <span class="size muted">{{ e.size_bytes }} B</span>
+          <a href="/evidence/{{ e.id }}/raw">raw</a>
+          <button class="tiny" onclick="runTool('face.detect', {evidence_id: '{{ e.id }}'})">face</button>
+          <button class="tiny" onclick="runTool('geo.exif', {evidence_id: '{{ e.id }}'})">exif</button>
+          <button class="tiny" onclick="runTool('reverseimage.bing', {evidence_id: '{{ e.id }}'})">bing-ri</button>
+          <button class="tiny" onclick="runTool('reverseimage.google_lens', {evidence_id: '{{ e.id }}'})">lens</button>
+          <button class="tiny" onclick="runTool('reverseimage.tineye', {evidence_id: '{{ e.id }}'})">tineye</button>
+        </li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No evidence ingested yet.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Persons of interest ({{ persons|length }})</h2>
+    <form id="person-form">
+      <label>Display name<input name="display_name" required></label>
+      <label>Aliases<input name="aliases" placeholder="comma-separated"></label>
+      <button type="submit">Add person</button>
+    </form>
+    {% if persons %}
+      <ul>{% for p in persons %}
+        <li><a href="/cases/{{ case.id }}/persons/{{ p.id }}">{{ p.display_name }}</a>
+            {% if p.aliases %}<span class="muted">— {{ p.aliases|join(", ") }}</span>{% endif %}</li>
+      {% endfor %}</ul>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Run tool</h2>
+    <form id="tool-form">
+      <label>Tool
+        <select name="tool" id="tool-select">
+          <option value="websearch.duckduckgo">websearch.duckduckgo — free web search</option>
+          <option value="websearch.google">websearch.google — Google (SerpAPI)</option>
+          <option value="websearch.bing">websearch.bing — Bing Web Search</option>
+          <option value="social.nitter">social.nitter — Twitter/X search via Nitter</option>
+          <option value="social.instagram">social.instagram — public IG profile posts</option>
+          <option value="social.telegram">social.telegram — fetch public Telegram channel</option>
+          <option value="social.vk">social.vk — preserve VK post</option>
+          <option value="social.archive_today">social.archive_today — preserve URL on archive.today</option>
+          <option value="crossref.informnapalm">crossref.informnapalm — InformNapalm search</option>
+          <option value="crossref.wikidata">crossref.wikidata — Wikidata entity search</option>
+          <option value="face.cluster">face.cluster — cluster all faces in case</option>
+          <option value="reverseimage.google_lens">reverseimage.google_lens — Lens URL for image</option>
+          <option value="reverseimage.bing">reverseimage.bing — Bing Visual Search</option>
+          <option value="reverseimage.tineye">reverseimage.tineye — TinEye reverse</option>
+          <option value="geo.mapillary">geo.mapillary — nearby street-level imagery</option>
+        </select>
+      </label>
+      <div id="tool-args"></div>
+      <button type="submit">Run</button>
+    </form>
+    <pre id="tool-out" class="muted"></pre>
+  </section>
+
+  <section class="custody">
+    <h2>Chain of custody ({{ custody|length }})</h2>
+    <ol>
+    {% for c in custody %}
+      <li>
+        <code>{{ c.entry_hash[:10] }}</code>
+        <strong>{{ c.action }}</strong>
+        <em>{{ c.actor }}</em>
+        <span class="muted">{{ c.timestamp | int }}</span>
+        {% if c.note %}— {{ c.note }}{% endif %}
+      </li>
+    {% endfor %}
+    </ol>
+  </section>
+</div>
+
+<script>
+const CASE_ID = {{ case.id | tojson }};
+
+async function post(url, opts = {}) {
+  const r = await fetch(url, { method: "POST", ...opts });
+  if (!r.ok) { alert("Error: " + r.status + " " + await r.text()); throw r; }
+  return r;
+}
+
+document.getElementById("ingest-file").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await post(`/api/cases/${CASE_ID}/evidence`, { body: new FormData(e.target) });
+  location.reload();
+});
+
+document.getElementById("ingest-url").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await post(`/api/cases/${CASE_ID}/evidence`, { body: new FormData(e.target) });
+  location.reload();
+});
+
+document.getElementById("person-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  await post(`/api/cases/${CASE_ID}/persons`, {
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(Object.fromEntries(fd.entries())),
+  });
+  location.reload();
+});
+
+async function verifyCase() {
+  const r = await post(`/api/cases/${CASE_ID}/verify`);
+  document.getElementById("verify-out").textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function exportCase() {
+  const r = await fetch(`/api/cases/${CASE_ID}/export`, { method: "POST" });
+  if (!r.ok) return alert("export failed");
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `case_${CASE_ID}.zip`;
+  a.click();
+}
+
+function streamTool(tool, args) {
+  const out = document.getElementById("tool-out");
+  out.textContent = `▶ ${tool}\n`;
+  fetch(`/api/cases/${CASE_ID}/tools/${tool}`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(args || {}),
+  }).then(async (r) => {
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, idx).replace(/^data: /, "");
+        buf = buf.slice(idx + 2);
+        try {
+          const ev = JSON.parse(chunk);
+          out.textContent += JSON.stringify(ev) + "\n";
+          if (ev.type === "done") return;
+        } catch {}
+      }
+    }
+  });
+}
+function runTool(tool, args) { streamTool(tool, args); }
+
+document.querySelectorAll("button.copy").forEach(btn => {
+  btn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const val = btn.dataset.copy;
+    try {
+      await navigator.clipboard.writeText(val);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = val; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); ta.remove();
+    }
+    const orig = btn.textContent;
+    btn.textContent = "✓ copied";
+    btn.classList.add("ok");
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove("ok"); }, 1200);
+  });
+});
+
+const TOOL_SPECS = {
+  "face.cluster":            [{name: "threshold", type: "number", step: "0.01", value: "0.40"}],
+  "crossref.informnapalm":   [{name: "query", placeholder: "name, unit, insignia..."}],
+  "crossref.wikidata":       [{name: "query", placeholder: "entity name"}],
+  "websearch.duckduckgo":    [{name: "query", placeholder: "search query"},
+                              {name: "max_results", type: "number", value: "30"}],
+  "websearch.google":        [{name: "query", placeholder: "search query"},
+                              {name: "max_results", type: "number", value: "30"}],
+  "websearch.bing":          [{name: "query", placeholder: "search query"},
+                              {name: "max_results", type: "number", value: "30"}],
+  "social.archive_today":    [{name: "url", type: "url", placeholder: "https://..."}],
+  "social.telegram":         [{name: "channel", placeholder: "@channel_name"},
+                              {name: "limit", type: "number", value: "50"}],
+  "social.vk":               [{name: "url", type: "url", placeholder: "https://vk.com/..."}],
+  "social.nitter":           [{name: "query", placeholder: "from:user OR keyword"},
+                              {name: "instance", value: "https://nitter.net"},
+                              {name: "max_results", type: "number", value: "30"}],
+  "social.instagram":        [{name: "username", placeholder: "public IG handle"},
+                              {name: "max_posts", type: "number", value: "20"}],
+  "reverseimage.google_lens":[{name: "evidence_id", placeholder: "paste evidence UUID"}],
+  "reverseimage.bing":       [{name: "evidence_id", placeholder: "paste evidence UUID"}],
+  "reverseimage.tineye":     [{name: "evidence_id", placeholder: "paste evidence UUID"}],
+  "geo.mapillary":           [{name: "lat", type: "number", step: "0.00001"},
+                              {name: "lon", type: "number", step: "0.00001"},
+                              {name: "radius_m", type: "number", value: "50"}],
+};
+
+function renderToolArgs() {
+  const sel = document.getElementById("tool-select");
+  const host = document.getElementById("tool-args");
+  const spec = TOOL_SPECS[sel.value] || [];
+  host.innerHTML = spec.map(f =>
+    `<label>${f.name}<input name="${f.name}" type="${f.type||'text'}"`
+    + (f.step ? ` step="${f.step}"`:"") + (f.value !== undefined ? ` value="${f.value}"`:"")
+    + (f.placeholder ? ` placeholder="${f.placeholder}"`:"") + " required></label>"
+  ).join("");
+}
+document.getElementById("tool-select").addEventListener("change", renderToolArgs);
+renderToolArgs();
+
+document.getElementById("tool-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const tool = fd.get("tool");
+  const args = {};
+  for (const [k, v] of fd.entries()) if (k !== "tool" && v !== "") args[k] = v;
+  streamTool(tool, args);
+});
+</script>
+</body>
+</html>

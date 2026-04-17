@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>{{ person.display_name }} — {{ case.case_ref }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<header>
+  <p><a href="/cases/{{ case.id }}">&larr; back to case</a></p>
+  <h1>{{ person.display_name }}</h1>
+  {% if person.aliases %}<p class="muted">aliases: {{ person.aliases | join(", ") }}</p>{% endif %}
+  {% if person.notes %}<p>{{ person.notes }}</p>{% endif %}
+  <p><a href="/cases/{{ case.id }}/graph">view connections graph →</a></p>
+</header>
+
+<section>
+  <h2>Link evidence</h2>
+  <form id="link-form">
+    <label>Evidence ID<input name="evidence_id" required></label>
+    <label>Signal type
+      <select name="signal_type">
+        <option value="manual">manual</option>
+        <option value="face_match">face_match</option>
+        <option value="geo">geo</option>
+        <option value="social_post">social_post</option>
+        <option value="unit">unit</option>
+      </select>
+    </label>
+    <label>Confidence (0-1)<input name="confidence" type="number" step="0.01" min="0" max="1" value="0.5"></label>
+    <label>Note<input name="note"></label>
+    <button type="submit">Link</button>
+  </form>
+</section>
+
+<section>
+  <h2>Signals ({{ signals|length }})</h2>
+  {% if signals %}
+  <table class="cases">
+    <thead><tr><th>Type</th><th>Evidence</th><th>Confidence</th><th>When</th><th>Note</th></tr></thead>
+    <tbody>
+      {% for s in signals %}
+      <tr>
+        <td>{{ s.signal_type }}</td>
+        <td>
+          {% if s.evidence %}
+            <code class="hash">{{ s.evidence.sha256[:10] }}…</code>
+            {{ s.evidence.kind }} — {{ s.evidence.original_source }}
+          {% else %}{{ s.evidence_id }}{% endif %}
+        </td>
+        <td>{{ s.confidence }}</td>
+        <td class="muted">{{ s.created_at | int }}</td>
+        <td>{{ s.payload.note or "" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No signals yet.</p>{% endif %}
+</section>
+
+<script>
+const CASE_ID = {{ case.id | tojson }};
+const PERSON_ID = {{ person.id | tojson }};
+document.getElementById("link-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  const r = await fetch(`/api/cases/${CASE_ID}/persons/${PERSON_ID}/link`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  });
+  if (r.ok) location.reload();
+  else alert(await r.text());
+});
+</script>
+</body>
+</html>

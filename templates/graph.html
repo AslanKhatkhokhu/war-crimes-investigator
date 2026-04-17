@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Connections — {{ case.case_ref }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+<style>
+  #net { width: 100%; height: calc(100vh - 140px); background: #0a0a0f; border-top: 1px solid var(--border); }
+  .legend { padding: 10px 32px; display: flex; gap: 20px; color: var(--muted); }
+  .legend span::before { content: "●"; font-size: 18px; margin-right: 4px; }
+  .p::before { color: #4aa3ff; }
+  .e::before { color: #e84057; }
+</style>
+</head>
+<body>
+<header>
+  <p><a href="/cases/{{ case.id }}">&larr; back to case</a></p>
+  <h1>Connections — {{ case.case_ref }}</h1>
+  <p class="sub">persons ↔ evidence ↔ co-appearances. Dashed = derived (keyframes). Red = person-to-person co-occurrence.</p>
+</header>
+<div class="legend"><span class="p">person</span><span class="e">evidence</span></div>
+<div id="net"></div>
+
+<script>
+const CASE_ID = {{ case.id | tojson }};
+
+fetch(`/api/cases/${CASE_ID}/graph`).then(r => r.json()).then(data => {
+  const nodes = new vis.DataSet(data.nodes.map(n => ({
+    id: n.id, label: n.label, title: n.title || "", group: n.group,
+    url: n.url,
+    shape: n.group === "person" ? "dot" : "box",
+    color: n.group === "person"
+      ? { background: "#1a2940", border: "#4aa3ff" }
+      : { background: "#2a1a20", border: "#e84057" },
+    font: { color: "#e7e7ea", face: "ui-monospace" },
+    size: n.group === "person" ? 22 : 14,
+  })));
+  const edges = new vis.DataSet(data.edges.map((e, i) => ({ id: i, ...e,
+    font: { color: "#7a7a88", size: 10, face: "ui-monospace" },
+    color: e.color || { color: "#3a3a4a" },
+  })));
+
+  const net = new vis.Network(document.getElementById("net"), { nodes, edges }, {
+    physics: { stabilization: { iterations: 200 }, barnesHut: { gravitationalConstant: -6000 } },
+    interaction: { hover: true, tooltipDelay: 100 },
+  });
+
+  net.on("doubleClick", (params) => {
+    if (!params.nodes.length) return;
+    const node = nodes.get(params.nodes[0]);
+    if (node?.url) window.location = node.url;
+  });
+});
+</script>
+</body>
+</html>
